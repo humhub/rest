@@ -14,6 +14,7 @@ Changelog
 - Chg: The `output` of an activity is its sentence only, without the removed web layout of core
 - Enh: v1 endpoints that declare a scope accept OAuth tokens and personal access tokens of the core OAuth server
 - Fix: Requests authenticated by an impersonate token count as an impersonation, so the impersonation settings of the core apply to them (e.g. `allowPrivateContentAccess => false` hides private content)
+- Fix: Notification endpoints and the user data export no longer include content the recipient can no longer view
 
 0.12.8 (November 27, 2026)
 --------------------------
