@@ -1,6 +1,10 @@
 Changelog
 =========
 
+0.12.9 (Unreleased)
+-------------------
+- Fix: Notification endpoints and the user data export only include notifications about content the recipient can view
+
 0.12.8 (November 27, 2026)
 --------------------------
 - Fix: `POST /comment` requires view access to the commented content

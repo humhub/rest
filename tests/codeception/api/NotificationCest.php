@@ -2,11 +2,17 @@
 
 namespace rest\api;
 
+use humhub\modules\content\notifications\ContentCreated;
 use humhub\modules\notification\models\Notification;
+use humhub\modules\post\models\Post;
 use humhub\modules\rest\definitions\NotificationDefinitions;
 use humhub\modules\rest\notifications\CustomTextNotification;
+use humhub\modules\space\models\Space;
+use humhub\modules\user\models\User;
+use PHPUnit\Framework\Assert;
 use rest\ApiTester;
 use tests\codeception\_support\HumHubApiTestCest;
+use Yii;
 
 class NotificationCest extends HumHubApiTestCest
 {
@@ -44,6 +50,32 @@ class NotificationCest extends HumHubApiTestCest
         $I->seeSuccessResponseContainsJson($this->getRecordDefinition(3));
 
         $I->sendGet('notification/123');
+        $I->seeNotFoundMessage('Notification not found');
+    }
+
+    public function testViewAfterRemovalFromPrivateSpace(ApiTester $I)
+    {
+        $I->wantTo('not see a notification about content which is no longer viewable');
+        // Created without an API request, so all requests of this test are sent by the recipient
+        $author = User::findOne(['id' => 1]);
+        Yii::$app->user->setIdentity($author);
+
+        $space = Space::findOne(['id' => 5]);
+        $post = new Post($space, ['message' => 'Post in a private space']);
+        Assert::assertTrue($post->save());
+
+        $recipient = User::findOne(['id' => 2]);
+        $notification = ContentCreated::instance()->from($author)->about($post);
+        Assert::assertTrue($notification->saveRecord($recipient));
+        $id = $notification->record->id;
+
+        $I->amUser1();
+        $I->sendGet('notification/' . $id);
+        $I->seeSuccessResponseContainsJson(['id' => $id]);
+
+        $space->removeMember($recipient->id);
+
+        $I->sendGet('notification/' . $id);
         $I->seeNotFoundMessage('Notification not found');
     }
 

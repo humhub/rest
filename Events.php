@@ -221,7 +221,7 @@ class Events
 
         $event->addExportData('invite', array_map(InviteDefinitions::getInvite(...), Invite::findAll(['created_by' => $event->user->id])));
 
-        $event->addExportData('notification', array_map(NotificationDefinitions::getNotification(...), Notification::findAll(['user_id' => $event->user->id])));
+        $event->addExportData('notification', NotificationDefinitions::getNotifications(Notification::findAll(['user_id' => $event->user->id])));
 
         $event->addExportData('space', array_map(SpaceDefinitions::getSpace(...), Space::findAll(['created_by' => $event->user->id])));
 
