@@ -29,8 +29,6 @@ class NotificationController extends BaseController
 
     public function actionIndex()
     {
-        $results = [];
-
         $filterForm = new FilterForm();
         $excludeFilters = Yii::$app->request->get('excludeFilters', []);
 
@@ -41,10 +39,7 @@ class NotificationController extends BaseController
         $query = $filterForm->createQuery();
 
         $pagination = $this->handlePagination($query, 10);
-        foreach ($query->all() as $notification) {
-            $results[] = NotificationDefinitions::getNotification($notification);
-        }
-        return $this->returnPagination($query, $pagination, $results);
+        return $this->returnPagination($query, $pagination, NotificationDefinitions::getNotifications($query->all()));
     }
 
     public function actionView($id)
@@ -54,24 +49,21 @@ class NotificationController extends BaseController
             ->andWhere(['user_id' => Yii::$app->user->id])
             ->one();
 
-        if (! $notification) {
+        $definition = $notification ? NotificationDefinitions::getNotification($notification) : null;
+
+        if ($definition === null) {
             return $this->returnError(404, 'Notification not found');
         }
 
-        return NotificationDefinitions::getNotification($notification);
+        return $definition;
     }
 
     public function actionUnseen()
     {
-        $results = [];
-
         $query = Notification::findUnseen();
 
         $pagination = $this->handlePagination($query, 10);
-        foreach ($query->all() as $notification) {
-            $results[] = NotificationDefinitions::getNotification($notification);
-        }
-        return $this->returnPagination($query, $pagination, $results);
+        return $this->returnPagination($query, $pagination, NotificationDefinitions::getNotifications($query->all()));
     }
 
     public function actionMarkAsSeen()
