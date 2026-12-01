@@ -20,7 +20,10 @@ class NotificationDefinitions
     {
         $baseNotification = NotificationManager::load($notification);
 
-        $source = $baseNotification->sourceRecord;
+        // Without access, neither the sentence nor the source may carry content
+        $isViewable = $baseNotification->isViewableByRecipient();
+
+        $source = $isViewable ? $baseNotification->sourceRecord : null;
         if ($source instanceof Content) {
             $source = $source->getPolymorphicRelation();
         }
@@ -28,7 +31,7 @@ class NotificationDefinitions
         return [
             'id' => $baseNotification->record->id,
             'class' => $baseNotification::class,
-            'output' => $baseNotification->asWeb(),
+            'output' => $isViewable ? $baseNotification->asWeb() : $baseNotification->asRedactedHtml(),
             'originator' => UserDefinitions::getUserShort($baseNotification->originator),
             'source' => $source ? SourceDefinitions::getSource($source) : null,
             'createdAt' => $baseNotification->record->created_at,

@@ -270,12 +270,21 @@ components:
           example: humhub\modules\content\notifications\ContentCreatedNotification
         output:
           type: string
+          description: |
+            The notification as HTML. A sentence without the content when the recipient can no
+            longer view it.
           example: <strong>John Smith</strong> created post "Calvin Klein – Between love
             and madness lies obsession."
         originator:
           $ref: user.yaml#/components/schemas/UserShort
         source:
-          $ref: post.yaml#/components/schemas/Post
+          type: object
+          nullable: true
+          description: |
+            `null` without a source, or when the recipient can no longer view the content of the
+            notification.
+          allOf:
+            - $ref: post.yaml#/components/schemas/Post
         createdAt:
           type: string
           example: 2019-03-05 15:35:02
