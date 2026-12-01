@@ -1,8 +1,8 @@
 Changelog
 =========
 
-0.12.9 (Unreleased)
--------------------
+0.12.9 (December 1, 2026)
+-------------------------
 - Fix: Notification endpoints and the user data export only include notifications about content the recipient can view
 
 0.12.8 (November 27, 2026)
