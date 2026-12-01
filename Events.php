@@ -34,11 +34,30 @@ use humhub\modules\user\models\Follow;
 use humhub\modules\user\models\Group;
 use humhub\modules\user\models\Mentioning;
 use humhub\modules\user\models\Password;
-use humhub\modules\user\models\Session;
+use humhub\modules\user\models\User;
 use Yii;
+use yii\db\AfterSaveEvent;
 
 class Events
 {
+    /**
+     * Rotates the auth key when an account stops being active, so JWTs issued before
+     * stay invalid after the account is enabled again.
+     */
+    public static function onUserAfterUpdate(AfterSaveEvent $event)
+    {
+        /* @var User $user */
+        $user = $event->sender;
+
+        if (
+            isset($event->changedAttributes['status'])
+            && (int)$event->changedAttributes['status'] === User::STATUS_ENABLED
+            && (int)$user->status !== User::STATUS_ENABLED
+        ) {
+            $user->updateAttributes(['auth_key' => Yii::$app->security->generateRandomString(32)]);
+        }
+    }
+
     public static function onBeforeRequest($event)
     {
 

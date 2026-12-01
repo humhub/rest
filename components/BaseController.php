@@ -71,7 +71,7 @@ abstract class BaseController extends Controller
                     ConfigureForm::getInstance()->enableBasicAuth ? [[
                         'class' => HttpBasicAuth::class,
                         'auth' => function ($username, $password) {
-                            if (($identity = AuthController::authByUserAndPassword($username, $password)) && $this->isUserEnabled($identity)) {
+                            if (($identity = AuthController::authByUserAndPassword($username, $password)) && static::isUserEnabled($identity)) {
                                 return $identity;
                             }
 
@@ -122,13 +122,17 @@ abstract class BaseController extends Controller
     }
 
     /**
-     * Checks if users is allowed to use the Rest API
+     * Checks if users is allowed to use the Rest API: the account is active and has API access
      *
      * @param User $user
      * @return bool
      */
-    public function isUserEnabled(User $user)
+    public static function isUserEnabled(User $user)
     {
+        if (!$user->isActive()) {
+            return false;
+        }
+
         $config = new ConfigureForm();
         $config->loadSettings();
 

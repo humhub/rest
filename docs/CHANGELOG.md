@@ -1,6 +1,10 @@
 Changelog
 =========
 
+0.12.9 (Unreleased)
+-------------------
+- Fix #262: JWTs end on password change, deactivation or API user list removal; none for inactive users; JWT clients must log in again
+
 0.12.8 (November 27, 2026)
 --------------------------
 - Fix: `POST /comment` requires view access to the commented content

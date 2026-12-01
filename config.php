@@ -7,6 +7,7 @@
  */
 
 use humhub\components\Application;
+use humhub\modules\user\models\User;
 
 return [
     'id' => 'rest',
@@ -14,6 +15,7 @@ return [
     'namespace' => 'humhub\modules\rest',
     'events' => [
         [Application::class, Application::EVENT_BEFORE_REQUEST, ['\humhub\modules\rest\Events', 'onBeforeRequest']],
+        [User::class, User::EVENT_AFTER_UPDATE, ['\humhub\modules\rest\Events', 'onUserAfterUpdate']],
         ['humhub\modules\legal\services\ExportService', 'collectUserData', ['humhub\modules\rest\Events', 'onLegalModuleUserDataExport']],
     ],
 ];
