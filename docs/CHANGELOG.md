@@ -16,6 +16,10 @@ Changelog
 - Fix: Requests authenticated by an impersonate token count as an impersonation, so the impersonation settings of the core apply to them (e.g. `allowPrivateContentAccess => false` hides private content)
 - Fix: Notification endpoints and the user data export no longer include content the recipient can no longer view
 
+0.12.9 (December 1, 2026)
+-------------------------
+- Fix: Notification endpoints and the user data export only include notifications about content the recipient can view
+
 0.12.8 (November 27, 2026)
 --------------------------
 - Fix: `POST /comment` requires view access to the commented content
