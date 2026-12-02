@@ -1,6 +1,10 @@
 Changelog
 =========
 
+0.12.10 (Unreleased)
+--------------------
+- Fix: The migration hashing the bearer tokens failed when the module was not loaded (e.g. `php yii migrate/up --includeModuleMigrations=1`); it leaves tokens that are already hashed unchanged
+
 0.12.9 (December 1, 2026)
 -------------------------
 - Fix: Notification endpoints and the user data export only include notifications about content the recipient can view
