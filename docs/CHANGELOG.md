@@ -3,7 +3,7 @@ Changelog
 
 0.12.10 (Unreleased)
 --------------------
-- Fix: The migration hashing the bearer tokens failed when the module was not loaded (e.g. `php yii migrate/up --includeModuleMigrations=1`); it leaves tokens that are already hashed unchanged
+- Fix: The migration hashing the bearer tokens no longer depends on the module being loaded (it failed when run with `--migrationPath`) and leaves tokens that are already hashed unchanged
 
 0.12.9 (December 1, 2026)
 -------------------------
