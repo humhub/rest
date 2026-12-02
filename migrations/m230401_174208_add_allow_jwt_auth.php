@@ -1,6 +1,5 @@
 <?php
 
-use humhub\modules\rest\Module;
 use yii\db\Migration;
 
 class m230401_174208_add_allow_jwt_auth extends Migration
