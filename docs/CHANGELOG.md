@@ -1,9 +1,14 @@
 Changelog
 =========
 
-0.12.9 (Unreleased)
--------------------
+0.12.10 (Unreleased)
+--------------------
+- Fix: The migration hashing the bearer tokens no longer depends on the module being loaded (it failed when run with `--migrationPath`) and leaves tokens that are already hashed unchanged
 - Fix #262: JWTs end on password change, deactivation or API user list removal; none for inactive users; JWT clients must log in again
+
+0.12.9 (December 1, 2026)
+-------------------------
+- Fix: Notification endpoints and the user data export only include notifications about content the recipient can view
 
 0.12.8 (November 27, 2026)
 --------------------------
