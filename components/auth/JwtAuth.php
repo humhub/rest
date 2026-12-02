@@ -14,6 +14,7 @@ use Firebase\JWT\Key;
 use humhub\modules\rest\components\BaseController;
 use humhub\modules\rest\models\JwtAuthForm;
 use humhub\modules\user\models\User;
+use Yii;
 use yii\filters\auth\HttpBearerAuth;
 
 class JwtAuth extends HttpBearerAuth
@@ -24,6 +25,18 @@ class JwtAuth extends HttpBearerAuth
     public static function hashAuthKey(User $user, string $jwtKey): string
     {
         return hash_hmac('sha256', (string)$user->getAuthKey(), $jwtKey);
+    }
+
+    /**
+     * Uses the check of the current controller, so its overrides apply to JWT as well.
+     */
+    protected function isUserEnabled(User $identity): bool
+    {
+        $controller = Yii::$app->controller;
+
+        return $controller instanceof BaseController
+            ? $controller->isUserEnabled($identity)
+            : BaseController::isApiUserEnabled($identity);
     }
 
     public function authenticate($user, $request, $response)
@@ -41,7 +54,7 @@ class JwtAuth extends HttpBearerAuth
                     && is_string($validData->auth_key_hash ?? null)
                     && ($identity = User::find()->andWhere(['user.id' => $validData->uid])->active()->one())
                     && hash_equals(self::hashAuthKey($identity, $jwtKey), $validData->auth_key_hash)
-                    && BaseController::isUserEnabled($identity)
+                    && $this->isUserEnabled($identity)
                     && $user->login($identity)
                 ) {
                     return $identity;

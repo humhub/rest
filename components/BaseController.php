@@ -71,7 +71,7 @@ abstract class BaseController extends Controller
                     ConfigureForm::getInstance()->enableBasicAuth ? [[
                         'class' => HttpBasicAuth::class,
                         'auth' => function ($username, $password) {
-                            if (($identity = AuthController::authByUserAndPassword($username, $password)) && static::isUserEnabled($identity)) {
+                            if (($identity = AuthController::authByUserAndPassword($username, $password)) && $this->isUserEnabled($identity)) {
                                 return $identity;
                             }
 
@@ -127,24 +127,27 @@ abstract class BaseController extends Controller
      * @param User $user
      * @return bool
      */
-    public static function isUserEnabled(User $user)
+    public function isUserEnabled(User $user)
+    {
+        return static::isApiUserEnabled($user);
+    }
+
+    /**
+     * Checks if the user account is active and allowed to use the Rest API, without a controller instance.
+     *
+     * @param User $user
+     * @return bool
+     */
+    public static function isApiUserEnabled(User $user): bool
     {
         if (!$user->isActive()) {
             return false;
         }
 
-        $config = new ConfigureForm();
-        $config->loadSettings();
+        $settings = Yii::$app->getModule('rest')->settings;
 
-        if (!empty($config->enabledForAllUsers)) {
-            return true;
-        }
-
-        if (in_array($user->guid, (array)$config->enabledUsers)) {
-            return true;
-        }
-
-        return false;
+        return !empty($settings->get('enabledForAllUsers'))
+            || in_array($user->guid, (array)$settings->getSerialized('enabledUsers'));
     }
 
 

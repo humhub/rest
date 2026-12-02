@@ -29,6 +29,7 @@ use humhub\modules\rest\definitions\UserDefinitions;
 use humhub\modules\rest\models\Invite;
 use humhub\modules\space\models\Membership;
 use humhub\modules\space\models\Space;
+use humhub\modules\user\events\UserEvent;
 use humhub\modules\user\models\Auth;
 use humhub\modules\user\models\Follow;
 use humhub\modules\user\models\Group;
@@ -54,8 +55,35 @@ class Events
             && (int)$event->changedAttributes['status'] === User::STATUS_ENABLED
             && (int)$user->status !== User::STATUS_ENABLED
         ) {
-            $user->updateAttributes(['auth_key' => Yii::$app->security->generateRandomString(32)]);
+            static::rotateAuthKey($user);
         }
+    }
+
+    /**
+     * A soft delete sets the status without triggering User::EVENT_AFTER_UPDATE.
+     */
+    public static function onUserBeforeSoftDelete(UserEvent $event)
+    {
+        static::rotateAuthKey($event->user);
+    }
+
+    /**
+     * A new password rotates the auth key in the core, but ignores a failed (validated) save of the user.
+     * The key is rotated here too, so JWTs of such users are revoked as well.
+     */
+    public static function onPasswordAfterInsert(AfterSaveEvent $event)
+    {
+        /* @var Password $password */
+        $password = $event->sender;
+
+        if ($password->user !== null) {
+            static::rotateAuthKey($password->user);
+        }
+    }
+
+    private static function rotateAuthKey(User $user): void
+    {
+        $user->updateAttributes(['auth_key' => Yii::$app->security->generateRandomString(32)]);
     }
 
     public static function onBeforeRequest($event)

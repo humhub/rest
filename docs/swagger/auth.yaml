@@ -74,7 +74,9 @@ info:
 
     Token Revocation:
 
-    A token stops working when the password of the user is changed in HumHub, when the account is deactivated (also after it has been enabled again), or when the key is changed. It is rejected while the user is not allowed to use the API. A password change in an external system (e.g. LDAP or SSO) does not revoke tokens. Tokens are only issued for active accounts.
+    A token stops working when the password of the user is changed in HumHub, when the account is deactivated or deleted, or when the JWT key is changed. It is also rejected while the account is not active or the user is not allowed to use the API (the same token works again once the access is restored). Tokens are only issued for active accounts.
+
+    Limitations: A password change in an external system (e.g. LDAP or SSO) does not revoke tokens. A deactivation revokes tokens only if the status is changed through the regular user model while the REST module is enabled; it is not detected if the status is changed directly in the database or while the module is disabled. Tokens issued before the REST module was updated are not accepted anymore.
 
       
     ## 3. Bearer Authentication
@@ -215,6 +217,16 @@ paths:
           description: The account is not active or is not allowed to use the API
           content:
             application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 401
+                  message:
+                    type: string
+                    example: Invalid user!
+            application/xml:
               schema:
                 type: object
                 properties:
