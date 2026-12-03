@@ -55,7 +55,7 @@ class Events
             && (int)$event->changedAttributes['status'] === User::STATUS_ENABLED
             && (int)$user->status !== User::STATUS_ENABLED
         ) {
-            static::rotateAuthKey($user);
+            self::rotateAuthKey($user);
         }
     }
 
@@ -64,12 +64,11 @@ class Events
      */
     public static function onUserBeforeSoftDelete(UserEvent $event)
     {
-        static::rotateAuthKey($event->user);
+        self::rotateAuthKey($event->user);
     }
 
     /**
-     * A new password rotates the auth key in the core, but ignores a failed (validated) save of the user.
-     * The key is rotated here too, so JWTs of such users are revoked as well.
+     * Core rotates the key via `$user->save()`, which silently fails if the user does not validate.
      */
     public static function onPasswordAfterInsert(AfterSaveEvent $event)
     {
@@ -77,7 +76,7 @@ class Events
         $password = $event->sender;
 
         if ($password->user !== null) {
-            static::rotateAuthKey($password->user);
+            self::rotateAuthKey($password->user);
         }
     }
 
