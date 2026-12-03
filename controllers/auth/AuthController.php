@@ -9,6 +9,7 @@
 namespace humhub\modules\rest\controllers\auth;
 
 use Firebase\JWT\JWT;
+use humhub\modules\rest\components\auth\JwtAuth;
 use humhub\modules\rest\components\BaseController;
 use humhub\modules\rest\definitions\UserDefinitions;
 use humhub\modules\rest\models\ConfigureForm;
@@ -63,6 +64,7 @@ class AuthController extends BaseController
         ];
 
         $config = JwtAuthForm::getInstance();
+        $data['auth_key_hash'] = JwtAuth::hashAuthKey($user, $config->jwtKey);
         if (!empty($config->jwtExpire)) {
             $data['exp'] = $issuedAt + (int)$config->jwtExpire;
         }

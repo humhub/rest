@@ -122,25 +122,32 @@ abstract class BaseController extends Controller
     }
 
     /**
-     * Checks if users is allowed to use the Rest API
+     * Checks if users is allowed to use the Rest API: the account is active and has API access
      *
      * @param User $user
      * @return bool
      */
     public function isUserEnabled(User $user)
     {
-        $config = new ConfigureForm();
-        $config->loadSettings();
+        return static::isApiUserEnabled($user);
+    }
 
-        if (!empty($config->enabledForAllUsers)) {
-            return true;
+    /**
+     * Checks if the user account is active and allowed to use the Rest API, without a controller instance.
+     *
+     * @param User $user
+     * @return bool
+     */
+    public static function isApiUserEnabled(User $user): bool
+    {
+        if (!$user->isActive()) {
+            return false;
         }
 
-        if (in_array($user->guid, (array)$config->enabledUsers)) {
-            return true;
-        }
+        $settings = Yii::$app->getModule('rest')->settings;
 
-        return false;
+        return !empty($settings->get('enabledForAllUsers'))
+            || in_array($user->guid, (array)$settings->getSerialized('enabledUsers'));
     }
 
 

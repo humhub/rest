@@ -28,7 +28,7 @@ info:
         
     ## 2. JWT Authentication
 
-    Uses JSON Web Tokens (JWT) for authentication. Users authenticate via a login endpoint to obtain a JWT token, which is then used in subsequent requests. The `auth_token` has an expiration time (`expired_at`). You must obtain a new token after it expires.
+    Uses JSON Web Tokens (JWT) for authentication. Users authenticate via a login endpoint to obtain a JWT token, which is then used in subsequent requests. The lifetime of the `auth_token` is defined by the "JWT Token Expiration" setting (by default it does not expire). You must obtain a new token after it expires or has been revoked.
 
 
     Login Process:
@@ -45,11 +45,13 @@ info:
         ```json
         {
           "code": 200,
-          "message": "Authentication successful",
+          "message": "Success",
           "auth_token": "eyJ0eXAiOiJKV1QiLC....tE_7_rLSX3vA",
-          "expired_at": "2025-04-23T12:00:00Z"
+          "expired_at": 1744718400
         }
         ```
+    `expired_at` is a Unix timestamp, or `0` if the token does not expire.
+
     Include the obtained `auth_token` in the `Authorization` header as `Bearer {auth_token}` in subsequent requests.
 
 
@@ -67,7 +69,15 @@ info:
     Configuration:
       - **Enabled for All Registered Users**: When enabled, all registered users can use JWT Authentication.
       - **User Selection Dropdown**: Allows specifying individual users for whom this method is enabled.
-      - **JWT Key**: A secret key used to encrypt the JWT token, configured in the JWT Auth settings.
+      - **JWT Key**: A secret key used to sign the JWT token, configured in the JWT Auth settings. Changing it revokes the tokens of all users.
+
+
+    Token Revocation:
+
+    A token stops working when the password of the user is changed in HumHub, when the account is deactivated or deleted, or when the JWT key is changed. It is also rejected while the account is not active or the user is not allowed to use the API (the same token works again once the access is restored). Tokens are only issued for active accounts.
+
+
+    Limitations: A password change in an external system (e.g. LDAP or SSO) does not revoke tokens. A deactivation revokes tokens only if the status is changed through the regular user model while the REST module is enabled; it is not detected if the status is changed directly in the database or while the module is disabled. Tokens issued before the REST module was updated are not accepted anymore.
 
       
     ## 3. Bearer Authentication
@@ -86,6 +96,11 @@ info:
 
     Configuration:
       - Tokens must be generated in the Bearer Auth settings for specific users.
+
+
+    Token Revocation:
+
+    A bearer token does not depend on the password of the user, so a password change does not revoke it. It stays valid until it expires or is deleted in the Bearer Auth settings.
 
       
     ## 4. Query Param Bearer Authentication
@@ -154,33 +169,33 @@ paths:
                 type: object
                 properties:
                   code:
-                    type: string
+                    type: integer
                     example: 200
                   message:
                     type: string
-                    expample: Success
+                    example: Success
                   auth_token:
                     type: string
                     example: eyJ0eXAiOiJKV1QiLC .... tE_7_rLSX3vA
                   expired_at:
-                    type: string
-                    expample: 1552305077
+                    type: integer
+                    example: 1552305077
             application/xml:
               schema:
                 type: object
                 properties:
                   code:
-                    type: string
+                    type: integer
                     example: 200
                   message:
                     type: string
-                    expample: Success
+                    example: Success
                   auth_token:
                     type: string
                     example: eyJ0eXAiOiJKV1QiLC .... tE_7_rLSX3vA
                   expired_at:
-                    type: string
-                    expample: 1552305077
+                    type: integer
+                    example: 1552305077
         "400":
           description: Bad request
           content:
@@ -204,6 +219,29 @@ paths:
                   message:
                     type: string
                     example: Wrong username or password
+        "401":
+          description: The account is not active or is not allowed to use the API
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 401
+                  message:
+                    type: string
+                    example: Invalid user!
+            application/xml:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 401
+                  message:
+                    type: string
+                    example: Invalid user!
   /auth/current:
     get:
       tags:

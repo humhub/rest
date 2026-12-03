@@ -3,8 +3,14 @@
 namespace rest\api;
 
 use Codeception\Util\HttpCode;
+use Firebase\JWT\JWT;
+use humhub\modules\rest\models\JwtAuthForm;
+use humhub\modules\user\models\Password;
+use humhub\modules\user\models\User;
+use PHPUnit\Framework\Assert;
 use rest\ApiTester;
 use tests\codeception\_support\HumHubApiTestCest;
+use Yii;
 
 class AuthCest extends HumHubApiTestCest
 {
@@ -57,6 +63,121 @@ class AuthCest extends HumHubApiTestCest
         $I->amBearerAuthenticated($auth_token);
         $I->sendGet('auth/current');
         $I->seeSuccessResponseContainsJson($I->getUserDefinition('User3'));
+    }
+
+    public function testJwtIsRevokedByPasswordChange(ApiTester $I)
+    {
+        $I->wantTo('see that a password change revokes the JWT');
+        $token = $this->loginUser3($I);
+
+        $password = new Password();
+        $password->user_id = $this->findUser3()->id;
+        $password->setPassword('changed^humhub@PASS%worD!');
+        Assert::assertTrue($password->save(false));
+
+        $this->seeTokenIsRejected($I, $token);
+    }
+
+    public function testJwtIsRejectedForUserWithoutApiAccess(ApiTester $I)
+    {
+        $I->wantTo('see that removing the API access rejects the JWT');
+        $token = $this->loginUser3($I);
+
+        $settings = Yii::$app->getModule('rest')->settings;
+        $settings->set('enabledForAllUsers', false);
+
+        try {
+            $this->seeTokenIsRejected($I, $token);
+
+            $settings->setSerialized('enabledUsers', [$this->findUser3()->guid]);
+            $I->amBearerAuthenticated($token);
+            $I->sendGet('auth/current');
+            $I->seeSuccessResponseContainsJson($I->getUserDefinition('User3'));
+        } finally {
+            $settings->delete('enabledUsers');
+        }
+    }
+
+    public function testJwtIsRevokedByPasswordChangeOfInvalidUser(ApiTester $I)
+    {
+        $I->wantTo('see that a password change revokes the JWT even if the user cannot be saved');
+        $token = $this->loginUser3($I);
+
+        $user = $this->findUser3();
+        $user->updateAttributes(['email' => 'invalid-email']);
+
+        $password = new Password();
+        $password->user_id = $user->id;
+        $password->setPassword('changed^humhub@PASS%worD!');
+        Assert::assertTrue($password->save(false));
+
+        $this->seeTokenIsRejected($I, $token);
+    }
+
+    public function testJwtStaysRevokedAfterSoftDelete(ApiTester $I)
+    {
+        $I->wantTo('see that a soft deleted and restored user does not get the old JWT back');
+        $token = $this->loginUser3($I);
+
+        Assert::assertTrue($this->findUser3()->softDelete());
+        $this->seeTokenIsRejected($I, $token);
+
+        // A soft deleted user does not pass the validation, so the status is restored without it
+        $this->findUser3()->updateAttributes(['status' => User::STATUS_ENABLED]);
+        $this->seeTokenIsRejected($I, $token);
+    }
+
+    public function testBasicAuthIsRejectedForDeactivatedUser(ApiTester $I)
+    {
+        $I->wantTo('see that a deactivated user cannot use HTTP Basic auth');
+
+        $I->amHttpAuthenticated('User3', 'user^humhub@PASS%worD!');
+        $I->sendGet('auth/current');
+        $I->seeSuccessResponseContainsJson($I->getUserDefinition('User3'));
+
+        $this->setUser3Status(User::STATUS_DEACTIVATED);
+
+        $I->amHttpAuthenticated('User3', 'user^humhub@PASS%worD!');
+        $I->sendGet('auth/current');
+        $I->seeResponseCodeIs(HttpCode::UNAUTHORIZED);
+    }
+
+    public function testJwtStaysRevokedAfterReactivation(ApiTester $I)
+    {
+        $I->wantTo('see that a deactivation revokes the JWT for good');
+        $token = $this->loginUser3($I);
+
+        $this->setUser3Status(User::STATUS_DEACTIVATED);
+        $this->seeTokenIsRejected($I, $token);
+
+        $this->setUser3Status(User::STATUS_ENABLED);
+        $this->seeTokenIsRejected($I, $token);
+
+        $newToken = $this->loginUser3($I);
+        $I->amBearerAuthenticated($newToken);
+        $I->sendGet('auth/current');
+        $I->seeSuccessResponseContainsJson($I->getUserDefinition('User3'));
+    }
+
+    public function testNoJwtForDeactivatedUser(ApiTester $I)
+    {
+        $I->wantTo('see that a deactivated user gets no JWT');
+        $this->setUser3Status(User::STATUS_DEACTIVATED);
+
+        $I->sendPost('auth/login', ['username' => 'User3', 'password' => 'user^humhub@PASS%worD!']);
+        $I->seeResponseCodeIs(HttpCode::UNAUTHORIZED);
+        $I->dontSeeResponseJsonMatchesJsonPath('$.auth_token');
+    }
+
+    public function testJwtWithoutAuthKeyClaimIsRejected(ApiTester $I)
+    {
+        $I->wantTo('see that a JWT without the auth key claim is rejected');
+        // Makes sure the JWT key exists
+        $this->loginUser3($I);
+
+        $token = JWT::encode(['uid' => $this->findUser3()->id], JwtAuthForm::getInstance()->jwtKey, 'HS512');
+
+        $this->seeTokenIsRejected($I, $token);
     }
 
     public function testLoginByBearerAccessToken(ApiTester $I)
@@ -117,4 +238,33 @@ class AuthCest extends HumHubApiTestCest
         $I->canSeeResponseCodeIs(403);
     }
 
+    private function loginUser3(ApiTester $I): string
+    {
+        $I->deleteHeader('Authorization');
+        $I->sendPost('auth/login', ['username' => 'User3', 'password' => 'user^humhub@PASS%worD!']);
+        $I->seeSuccessMessage('Success');
+        [$token] = $I->grabDataFromResponseByJsonPath('auth_token');
+
+        return $token;
+    }
+
+    private function seeTokenIsRejected(ApiTester $I, string $token): void
+    {
+        $I->amBearerAuthenticated($token);
+        $I->sendGet('auth/current');
+        $I->seeResponseCodeIs(HttpCode::UNAUTHORIZED);
+    }
+
+    private function findUser3(): User
+    {
+        // By id, because a soft delete renames the user
+        return User::findOne(['id' => 4]);
+    }
+
+    private function setUser3Status(int $status): void
+    {
+        $user = $this->findUser3();
+        $user->status = $status;
+        Assert::assertTrue($user->save());
+    }
 }
