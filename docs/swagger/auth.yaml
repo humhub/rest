@@ -97,6 +97,11 @@ info:
     Configuration:
       - Tokens must be generated in the Bearer Auth settings for specific users.
 
+
+    Token Revocation:
+
+    A bearer token does not depend on the password of the user, so a password change does not revoke it. It stays valid until it expires or is deleted in the Bearer Auth settings.
+
       
     ## 4. Query Param Bearer Authentication
 
