@@ -31,16 +31,62 @@ use humhub\modules\rest\definitions\UserDefinitions;
 use humhub\modules\rest\models\Invite;
 use humhub\modules\space\models\Membership;
 use humhub\modules\space\models\Space;
+use humhub\modules\user\events\UserEvent;
 use humhub\modules\user\models\Auth;
 use humhub\modules\user\models\Follow;
 use humhub\modules\user\models\Group;
 use humhub\modules\user\models\Mentioning;
 use humhub\modules\user\models\Password;
-use humhub\modules\user\models\Session;
+use humhub\modules\user\models\User;
 use Yii;
+use yii\db\AfterSaveEvent;
 
 class Events
 {
+    /**
+     * Rotates the auth key when an account stops being active, so JWTs issued before
+     * stay invalid after the account is enabled again.
+     */
+    public static function onUserAfterUpdate(AfterSaveEvent $event)
+    {
+        /* @var User $user */
+        $user = $event->sender;
+
+        if (
+            isset($event->changedAttributes['status'])
+            && (int)$event->changedAttributes['status'] === User::STATUS_ENABLED
+            && (int)$user->status !== User::STATUS_ENABLED
+        ) {
+            self::rotateAuthKey($user);
+        }
+    }
+
+    /**
+     * A soft delete sets the status without triggering User::EVENT_AFTER_UPDATE.
+     */
+    public static function onUserBeforeSoftDelete(UserEvent $event)
+    {
+        self::rotateAuthKey($event->user);
+    }
+
+    /**
+     * Core rotates the key via `$user->save()`, which silently fails if the user does not validate.
+     */
+    public static function onPasswordAfterInsert(AfterSaveEvent $event)
+    {
+        /* @var Password $password */
+        $password = $event->sender;
+
+        if ($password->user !== null) {
+            self::rotateAuthKey($password->user);
+        }
+    }
+
+    private static function rotateAuthKey(User $user): void
+    {
+        $user->updateAttributes(['auth_key' => Yii::$app->security->generateRandomString(32)]);
+    }
+
     public static function onBeforeRequest($event)
     {
         // The bare `/rest/...` URL space is reserved for the admin config pages and an

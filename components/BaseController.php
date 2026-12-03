@@ -142,7 +142,7 @@ abstract class BaseController extends Controller
     }
 
     /**
-     * Checks if users is allowed to use the Rest API
+     * Checks if users is allowed to use the Rest API: the account is active and has API access
      *
      * @param User $user
      * @return bool

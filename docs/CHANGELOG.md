@@ -16,9 +16,10 @@ Changelog
 - Fix: Requests authenticated by an impersonate token count as an impersonation, so the impersonation settings of the core apply to them (e.g. `allowPrivateContentAccess => false` hides private content)
 - Fix: Notification endpoints and the user data export no longer include content the recipient can no longer view
 
-0.12.10 (Unreleased)
---------------------
+0.12.10 (December 3, 2026)
+--------------------------
 - Fix: The migration hashing the bearer tokens no longer depends on the module being loaded (it failed when run with `--migrationPath`) and leaves tokens that are already hashed unchanged
+- Fix #262: JWTs end on password change, deactivation, deletion or API user list removal; none for inactive users; clients must log in again
 
 0.12.9 (December 1, 2026)
 -------------------------

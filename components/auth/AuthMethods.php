@@ -74,12 +74,17 @@ class AuthMethods
     }
 
     /**
-     * Whether the given user may use the API at all - the "Enabled for all registered users"
-     * setting and the user allowlist below it, which per its own admin hint applies to the
-     * JWT and HTTP Basic methods only.
+     * Whether the given user may use the API at all: the account must be active, and the
+     * "Enabled for all registered users" setting or the user allowlist below it must allow
+     * the user. Per its own admin hint the allowlist applies to the JWT and HTTP Basic
+     * methods only.
      */
     public static function isUserEnabled(User $user): bool
     {
+        if (!$user->isActive()) {
+            return false;
+        }
+
         $config = ConfigureForm::getInstance();
 
         if (!empty($config->enabledForAllUsers)) {
