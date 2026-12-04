@@ -1,6 +1,10 @@
 Changelog
 =========
 
+0.12.11 (Unreleased)
+--------------------
+- Enh: Added the Analytics API to the manual
+
 0.12.10 (December 3, 2026)
 --------------------------
 - Fix: The migration hashing the bearer tokens no longer depends on the module being loaded (it failed when run with `--migrationPath`) and leaves tokens that are already hashed unchanged
