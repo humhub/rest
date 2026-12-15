@@ -12,7 +12,6 @@ use humhub\modules\friendship\models\Friendship;
 use humhub\modules\user\models\Auth;
 use humhub\modules\user\models\Follow;
 use humhub\modules\user\models\Mentioning;
-use humhub\modules\user\models\Password;
 use humhub\modules\user\models\Profile;
 use humhub\modules\user\models\Group;
 use humhub\modules\user\models\Session;
@@ -103,22 +102,6 @@ class UserDefinitions
             'user_id' => $friendship->user_id,
             'friend_user_id' => $friendship->friend_user_id,
             'created_at' => $friendship->created_at,
-        ];
-    }
-
-    public static function getPassword(?Password $password)
-    {
-        if (!$password) {
-            return [];
-        }
-
-        return [
-            'id' => $password->id,
-            'user_id' => $password->user_id,
-            'algorithm' => $password->algorithm,
-            'password' => $password->password,
-            'salt' => $password->salt,
-            'created_at' => $password->created_at,
         ];
     }
 

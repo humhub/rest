@@ -4,6 +4,7 @@ Changelog
 0.12.11 (Unreleased)
 --------------------
 - Enh: Added the Analytics API to the manual
+- Fix: The user data export of the Legal Tools module no longer contains password hashes and salts
 
 0.12.10 (December 3, 2026)
 --------------------------
