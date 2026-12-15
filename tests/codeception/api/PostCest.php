@@ -2,8 +2,12 @@
 
 namespace rest\api;
 
+use Codeception\Util\HttpCode;
+use humhub\modules\content\services\ContentTagService;
 use humhub\modules\post\models\Post;
 use humhub\modules\rest\definitions\PostDefinitions;
+use humhub\modules\topic\models\Topic;
+use PHPUnit\Framework\Assert;
 use rest\ApiTester;
 use tests\codeception\_support\HumHubApiTestCest;
 use yii\helpers\ArrayHelper;
@@ -83,6 +87,165 @@ class PostCest extends HumHubApiTestCest
                 ],
             ],
         ]));
+    }
+
+    public function testCreateWithTopics(ApiTester $I)
+    {
+        $I->wantTo('create a post with topics');
+        $I->amAdmin();
+        $I->haveHttpHeader('Content-Type', 'application/json');
+
+        $this->createGlobalTopic('Global test topic');
+
+        $I->sendPost('post/container/4', [
+            'data' => [
+                'message' => 'New post with topics from API test',
+                'content' => [
+                    'topics' => [
+                        ['name' => 'Test topic from container 4'],
+                        ['name' => 'Global test topic'],
+                        ['name' => 'New topic from API test'],
+                    ],
+                ],
+            ],
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $this->seeTopicNames($I, ['Test topic from container 4', 'Global test topic', 'New topic from API test']);
+
+        $newTopic = Topic::findOne(['name' => 'New topic from API test']);
+        Assert::assertNotNull($newTopic);
+        Assert::assertSame(4, (int)$newTopic->contentcontainer_id);
+    }
+
+    public function testUpdateWithTopics(ApiTester $I)
+    {
+        $I->wantTo('update the topics of a post');
+        $I->amAdmin();
+        $I->haveHttpHeader('Content-Type', 'application/json');
+
+        $this->createGlobalTopic('Global test topic');
+
+        $I->sendPut('post/7', [
+            'data' => [
+                'content' => [
+                    'topics' => [
+                        ['name' => 'Test topic from container 4'],
+                        ['name' => 'Global test topic'],
+                    ],
+                ],
+            ],
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $this->seeTopicNames($I, ['Test topic from container 4', 'Global test topic']);
+
+        $I->sendPut('post/7', [
+            'data' => [
+                'content' => [
+                    'topics' => [
+                        ['name' => 'Global test topic'],
+                    ],
+                ],
+            ],
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $this->seeTopicNames($I, ['Global test topic']);
+
+        $I->sendPut('post/7', [
+            'data' => [
+                'content' => [
+                    'topics' => [],
+                ],
+            ],
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $this->seeTopicNames($I, []);
+    }
+
+    public function testTopicNotAllowedToCreate(ApiTester $I)
+    {
+        $I->wantTo('see that nothing is saved when a topic does not exist and cannot be created');
+        $I->amUser2();
+        $I->haveHttpHeader('Content-Type', 'application/json');
+
+        $I->sendPost('post/container/4', [
+            'data' => [
+                'message' => 'Post by member from API test',
+                'content' => [
+                    'topics' => [
+                        ['name' => 'Test topic from container 4'],
+                    ],
+                ],
+            ],
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $this->seeTopicNames($I, ['Test topic from container 4']);
+        $postId = $I->grabDataFromResponseByJsonPath('id')[0];
+
+        $postCount = Post::find()->count();
+
+        $I->sendPost('post/container/4', [
+            'data' => [
+                'message' => 'Post with unknown topic from API test',
+                'content' => [
+                    'topics' => [
+                        ['name' => 'Test topic from container 4'],
+                        ['name' => 'Unknown topic from API test'],
+                    ],
+                ],
+            ],
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeResponseContainsJson(['post' => ['topics' => ['Topic "Unknown topic from API test" does not exist and you are not allowed to create it!']]]);
+        Assert::assertEquals($postCount, Post::find()->count());
+        Assert::assertNull(Topic::findOne(['name' => 'Unknown topic from API test']));
+
+        $I->sendPut('post/' . $postId, [
+            'data' => [
+                'message' => 'Updated post with unknown topic from API test',
+                'content' => [
+                    'topics' => [
+                        ['name' => 'Unknown topic from API test'],
+                    ],
+                ],
+            ],
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $post = Post::findOne(['id' => $postId]);
+        Assert::assertSame('Post by member from API test', $post->message);
+        Assert::assertSame(
+            ['Test topic from container 4'],
+            array_map(fn(Topic $topic) => $topic->name, Topic::findByContent($post->content)->all()),
+        );
+    }
+
+    public function testFindByContainerWithGlobalTopic(ApiTester $I)
+    {
+        $I->wantTo('find posts by container and a global topic');
+        $I->amAdmin();
+
+        $this->createGlobalTopic('Global test topic');
+        (new ContentTagService(Post::findOne(['id' => 8])->content))
+            ->addTag(Topic::findOne(['name' => 'Global test topic']));
+
+        $I->seePaginationGetResponse('post/container/4', $this->getRecordDefinitions([8]), [], ['topics' => 'Global test topic']);
+    }
+
+    private function createGlobalTopic(string $name): void
+    {
+        $topic = new Topic(['name' => $name]);
+        Assert::assertTrue($topic->save());
+    }
+
+    private function seeTopicNames(ApiTester $I, array $expectedNames): void
+    {
+        $postId = $I->grabDataFromResponseByJsonPath('id')[0];
+        $content = Post::findOne(['id' => $postId])->content;
+
+        $topicNames = array_map(fn(Topic $topic) => $topic->name, Topic::findByContent($content)->all());
+        Assert::assertEqualsCanonicalizing($expectedNames, $topicNames);
+
+        $responseTopicNames = $I->grabDataFromResponseByJsonPath('content.topics[*].name');
+        Assert::assertEqualsCanonicalizing($expectedNames, $responseTopicNames);
     }
 
     public function testUpdate(ApiTester $I)

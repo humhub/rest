@@ -93,7 +93,10 @@ class ContentDefinitions
         if (!empty($topicsParam)) {
             $topics = [];
             foreach (explode(',', (string) $topicsParam) as $topicName) {
-                $topic = Topic::findOne(['contentcontainer_id' => $contentContainerId, 'name' => $topicName]);
+                // Topics of the content container or global topics
+                $topic = Topic::findByContainer($contentContainerId, true)
+                    ->andWhere(['content_tag.name' => $topicName])
+                    ->one();
                 if ($topic !== null) {
                     $topics[] = $topic;
                 }

@@ -25,6 +25,16 @@ tags:
 components:
   securitySchemes:
     _ref: common.yaml#/securityDefinitions
+  parameters:
+    topicsParam:
+      in: query
+      name: topics
+      required: false
+      description: Comma-separated topic names. Only content with at least one of these topics of the
+        container or global topics is returned.
+      schema:
+        type: string
+        example: News,Events
   schemas:
     Content:
       type: object
@@ -48,6 +58,11 @@ components:
             - $ref: file.yaml#/components/schemas/Files
         topics:
           type: array
+          description: |
+            Topics of the content. When creating or updating content, the given topics replace the assigned
+            ones; an empty array removes all topics. Each topic is found by name among the topics of the content
+            container and the global topics. A topic that does not exist yet is created if the user is allowed to
+            create topics in the container; otherwise the request fails with error 400 and nothing is saved.
           items:
             $ref: "#/components/schemas/Topic"
     ContentMetadata:
