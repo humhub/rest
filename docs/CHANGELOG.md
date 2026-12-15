@@ -16,10 +16,13 @@ Changelog
 - Fix: Requests authenticated by an impersonate token count as an impersonation, so the impersonation settings of the core apply to them (e.g. `allowPrivateContentAccess => false` hides private content)
 - Fix: Notification endpoints and the user data export no longer include content the recipient can no longer view
 
-0.12.11 (Unreleased)
---------------------
+0.12.11 (December 15, 2026)
+---------------------------
 - Enh: Added the Analytics API to the manual
 - Fix: The user data export of the Legal Tools module no longer contains password hashes and salts
+- Fix #265: Assigning topics via `content.topics` when creating or updating content (e.g. a post) no longer fails with an error 500 on HumHub 1.19; global topics can be assigned and used in the `topics` filter
+- Enh #265: Creating or updating content returns error 400 for a topic that does not exist and that the user is not allowed to create (same rule as in the web interface), instead of skipping it
+- Enh #265: Creating or updating content (e.g. a post) saves nothing if a part of the request fails, so a failed request no longer leaves a post without its topics
 
 0.12.10 (December 3, 2026)
 --------------------------

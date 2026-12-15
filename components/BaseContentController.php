@@ -14,13 +14,13 @@ use humhub\modules\content\components\ContentActiveRecord;
 use humhub\modules\content\components\ContentContainerActiveRecord;
 use humhub\modules\content\models\Content;
 use humhub\modules\content\models\ContentContainer;
+use humhub\modules\content\services\ContentTagService;
 use humhub\modules\file\models\File;
 use humhub\modules\file\models\FileUpload;
 use humhub\modules\rest\definitions\FileDefinitions;
 use humhub\modules\tasks\controllers\rest\TasksController;
 use humhub\modules\rest\definitions\ContentDefinitions;
 use humhub\modules\topic\models\Topic;
-use humhub\modules\topic\permissions\AddTopic;
 use Yii;
 use yii\base\DynamicModel;
 use yii\web\HttpException;
@@ -166,7 +166,7 @@ abstract class BaseContentController extends BaseController
             return $this->returnError(403, 'You are not allowed to create content here!');
         }
 
-        if ($this->saveRecord($contentRecord)) {
+        if ($this->saveRecordInTransaction($contentRecord)) {
             return $this->returnContentDefinition($contentRecord);
         }
 
@@ -183,7 +183,7 @@ abstract class BaseContentController extends BaseController
             return $this->returnError(403, 'You are not allowed to update this content!');
         }
 
-        if ($this->saveRecord($contentRecord)) {
+        if ($this->saveRecordInTransaction($contentRecord)) {
             return $this->returnContentDefinition($contentRecord);
         }
 
@@ -319,6 +319,26 @@ abstract class BaseContentController extends BaseController
         }
     }
 
+    /**
+     * Saves the content record and its content data, nothing is saved if a part fails
+     */
+    protected function saveRecordInTransaction(ContentActiveRecord $contentRecord): bool
+    {
+        $transaction = $contentRecord::getDb()->beginTransaction();
+        try {
+            if ($this->saveRecord($contentRecord)) {
+                $transaction->commit();
+                return true;
+            }
+            $transaction->rollBack();
+        } catch (\Throwable $e) {
+            $transaction->rollBack();
+            throw $e;
+        }
+
+        return false;
+    }
+
     protected function saveRecord(ContentActiveRecord $contentRecord): bool
     {
         $data = Yii::$app->request->getBodyParam('data', []);
@@ -359,40 +379,49 @@ abstract class BaseContentController extends BaseController
             return false;
         }
 
-        foreach ($data['topics'] as $t => $topic) {
-            if (!isset($topic['name'])) {
+        foreach (array_values($data['topics']) as $t => $topic) {
+            if (!isset($topic['name']) || !is_string($topic['name'])) {
                 $activeRecord->addError('topics', 'Wrong topic #' . ($t + 1) . ' format!');
                 return false;
             }
         }
 
-        Topic::deleteContentRelations($activeRecord->content);
+        $content = $activeRecord->content;
+        $canCreate = Topic::isAllowedToCreate($content->container);
 
-        if (empty($data['topics'])) {
-            return true;
-        }
-
-        $canAdd = $activeRecord->content->container->can(AddTopic::class);
-
+        // Find or create all topics before the assigned topics are changed
         $updatedTopics = [];
         foreach ($data['topics'] as $topic) {
-            $topic = Topic::findOne($topicData = [
-                'module_id' => 'topic',
-                'contentcontainer_id' => $activeRecord->content->contentcontainer_id,
-                'name' => $topic['name'],
-            ]);
+            $name = trim($topic['name']);
 
-            if ($topic) {
-                $updatedTopics[] = $topic;
-            } elseif ($canAdd) {
-                $topic = new Topic($topicData);
-                if ($topic->save()) {
-                    $updatedTopics[] = $topic;
-                }
+            // Topics of the content container or global topics
+            $existingTopic = Topic::findByContainer($content->contentcontainer_id, true)
+                ->andWhere(['content_tag.name' => $name])
+                ->one();
+
+            if ($existingTopic) {
+                $updatedTopics[] = $existingTopic;
+                continue;
             }
+
+            if (!$canCreate) {
+                $activeRecord->addError('topics', 'Topic "' . $name . '" does not exist and you are not allowed to create it!');
+                return false;
+            }
+
+            $newTopic = new Topic([
+                'contentcontainer_id' => $content->contentcontainer_id,
+                'name' => $name,
+            ]);
+            if (!$newTopic->save()) {
+                $activeRecord->addError('topics', 'Topic "' . $name . '" could not be created: ' . implode(' ', $newTopic->getErrorSummary(false)));
+                return false;
+            }
+            $updatedTopics[] = $newTopic;
         }
 
-        $activeRecord->content->addTags($updatedTopics);
+        Topic::deleteContentRelations($content);
+        (new ContentTagService($content))->addTags($updatedTopics);
 
         return true;
     }

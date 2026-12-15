@@ -80,9 +80,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Post"
         "400":
-          description: Invalid post id supplied
+          description: Validation failed, e.g. a topic does not exist and the user is not allowed to create it; nothing is saved
         "404":
-          description: Post not found
+          description: Content container not found
   /post:
     get:
       summary: Find all posts
@@ -166,6 +166,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Post"
+        "400":
+          description: Validation failed, e.g. a topic does not exist and the user is not allowed to create it; nothing is saved
         "404":
           description: Post not found or deleted
     delete:
