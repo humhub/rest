@@ -240,8 +240,6 @@ class Events
     {
         $event->addExportData('user', UserDefinitions::getUser($event->user));
 
-        $event->addExportData('password', array_map(UserDefinitions::getPassword(...), Password::findAll(['user_id' => $event->user->id])));
-
         $event->addExportData('friendship', array_map(UserDefinitions::getFriendship(...), Friendship::findAll(['user_id' => $event->user->id])));
 
         $event->addExportData('mentioning', array_map(UserDefinitions::getMentioning(...), Mentioning::findAll(['user_id' => $event->user->id])));
