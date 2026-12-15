@@ -47,6 +47,7 @@ contributes the token authentication those endpoints accept.
 - [Meeting](https://marketplace.humhub.com/module/meeting/docs/swagger/meeting.html)
 - [Polls](https://marketplace.humhub.com/module/polls/docs/swagger/poll.html)
 - [Survey](https://marketplace.humhub.com/module/survey/docs/swagger/survey.html)
+- [Analytics](https://marketplace.humhub.com/module/analytics/docs/swagger/analytics.html)
 
 
 The folder `/docs/html`contains HTML rendered documentations for all available API endpoints.
