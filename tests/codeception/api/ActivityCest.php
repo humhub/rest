@@ -3,7 +3,9 @@
 namespace rest\api;
 
 use humhub\modules\activity\models\Activity;
+use humhub\modules\content\models\ContentContainerBlockedUsers;
 use humhub\modules\rest\definitions\ActivityDefinitions;
+use humhub\modules\user\models\User;
 use rest\ApiTester;
 use tests\codeception\_support\HumHubApiTestCest;
 
@@ -73,6 +75,26 @@ class ActivityCest extends HumHubApiTestCest
 
         $I->sendGet('activity/container/99999');
         $I->seeNotFoundMessage('Content container not found!');
+    }
+
+    public function testActivitiesOfBlockedUsersAreHidden(ApiTester $I)
+    {
+        $I->wantTo('not see the activities of a user I blocked');
+        // User1 blocks Admin, who created the activities
+        $admin = User::findOne(['id' => 1]);
+        $user1 = User::findOne(['id' => 2]);
+        ContentContainerBlockedUsers::updateByContainer($user1, [$admin->guid]);
+
+        try {
+            $I->amUser1();
+            $I->seePaginationGetResponse('activity', [], ['perPage' => 10]);
+            $I->seePaginationGetResponse('activity/container/7', [], ['perPage' => 10]);
+            $I->sendGet('activity/103');
+            $I->seeNotFoundMessage('Activity not found');
+        } finally {
+            // The block list is no fixture
+            $admin->unblockForUser($user1);
+        }
     }
 
     public function testFindByContainerAsSpaceMember(ApiTester $I)

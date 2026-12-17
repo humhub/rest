@@ -3,6 +3,7 @@ Changelog
 
 0.13.0 (Unreleased)
 -------------------
+- Fix: The activity endpoints leave out the activities of users the current user has blocked, as the activity box of the core 1.20 does
 - Enh: Cards instead of Bootstrap 3 panels of the core 1.20 (humhub/humhub#8777)
 - Enh: A space created through the API gets a colour its white initials are readable on, from the core instead of `mistic100/randomcolor` (humhub/humhub#8757)
 - Chg: Raised minimum HumHub version to 1.20 — the module builds on the HTTP API framework of core (`humhub\components\api\`)
