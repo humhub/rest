@@ -474,11 +474,18 @@ abstract class BaseContentController extends BaseController
             return false;
         }
 
+        if ((bool)$data['pinned'] === $activeRecord->content->isPinned()) {
+            // Nothing to change, e.g. metadata sent back unchanged or content unpinned by archiving it
+            return true;
+        }
+
+        // Pinning and unpinning need the same permission, as in the web interface
+        if (!$activeRecord->content->canPin()) {
+            $activeRecord->addError('pinned', $data['pinned'] ? 'You cannot pin the Content!' : 'You cannot unpin the Content!');
+            return false;
+        }
+
         if ($data['pinned']) {
-            if (!$activeRecord->content->canPin()) {
-                $activeRecord->addError('archived', 'You cannot pin the Content!');
-                return false;
-            }
             $activeRecord->content->pin();
         } else {
             $activeRecord->content->unpin();

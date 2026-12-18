@@ -17,6 +17,10 @@ Changelog
 - Fix: Requests authenticated by an impersonate token count as an impersonation, so the impersonation settings of the core apply to them (e.g. `allowPrivateContentAccess => false` hides private content)
 - Fix: Notification endpoints and the user data export no longer include content the recipient can no longer view
 
+0.12.12 (December 18, 2026)
+---------------------------
+- Fix: Unpinning content via `content.metadata.pinned` requires the same permission as pinning it, as in the web interface; an unchanged `pinned` value is accepted and errors are reported for the `pinned` field
+
 0.12.11 (December 15, 2026)
 ---------------------------
 - Enh: Added the Analytics API to the manual

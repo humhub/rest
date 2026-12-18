@@ -273,6 +273,87 @@ class PostCest extends HumHubApiTestCest
         $I->seeForbiddenMessage('You are not allowed to update this content!');
     }
 
+    public function testPinAndUnpin(ApiTester $I)
+    {
+        $I->wantTo('pin and unpin a post');
+        $I->amAdmin();
+        $I->haveHttpHeader('Content-Type', 'application/json');
+
+        $postId = $this->createPost($I);
+
+        $this->sendPinned($I, $postId, 1);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertTrue($this->isPinned($postId));
+
+        $this->sendPinned($I, $postId, 0);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFalse($this->isPinned($postId));
+
+        // Archiving unpins the post, so the unpinning in the same request has nothing left to do
+        $this->sendPinned($I, $postId, 1);
+        $I->sendPut('post/' . $postId, [
+            'data' => [
+                'message' => 'Post from API test',
+                'content' => ['metadata' => ['archived' => 1, 'pinned' => 0]],
+            ],
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFalse($this->isPinned($postId));
+        Assert::assertTrue(Post::findOne(['id' => $postId])->content->isArchived());
+    }
+
+    public function testPinAndUnpinWithoutPermission(ApiTester $I)
+    {
+        $I->wantTo('see that the author of a post cannot pin or unpin it without the permission');
+        $I->amUser2();
+        $I->haveHttpHeader('Content-Type', 'application/json');
+
+        $postId = $this->createPost($I);
+
+        // The author may send the metadata back unchanged
+        $this->sendPinned($I, $postId, 0);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $this->sendPinned($I, $postId, 1);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeResponseContainsJson(['post' => ['pinned' => ['You cannot pin the Content!']]]);
+        Assert::assertFalse($this->isPinned($postId));
+
+        // Pinned by a space administrator
+        Post::findOne(['id' => $postId])->content->pin();
+
+        $this->sendPinned($I, $postId, 1);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $this->sendPinned($I, $postId, 0);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeResponseContainsJson(['post' => ['pinned' => ['You cannot unpin the Content!']]]);
+        Assert::assertTrue($this->isPinned($postId));
+    }
+
+    private function createPost(ApiTester $I): int
+    {
+        $I->sendPost('post/container/4', ['data' => ['message' => 'Post from API test']]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        return $I->grabDataFromResponseByJsonPath('id')[0];
+    }
+
+    private function sendPinned(ApiTester $I, int $postId, int $pinned): void
+    {
+        $I->sendPut('post/' . $postId, [
+            'data' => [
+                'message' => 'Post from API test',
+                'content' => ['metadata' => ['pinned' => $pinned]],
+            ],
+        ]);
+    }
+
+    private function isPinned(int $postId): bool
+    {
+        return Post::findOne(['id' => $postId])->content->isPinned();
+    }
+
     public function testDelete(ApiTester $I)
     {
         $I->wantTo('delete a post');
