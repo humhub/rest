@@ -1,8 +1,8 @@
 Changelog
 =========
 
-0.12.12 (Unreleased)
---------------------
+0.12.12 (December 18, 2026)
+---------------------------
 - Fix: Unpinning content via `content.metadata.pinned` requires the same permission as pinning it, as in the web interface; an unchanged `pinned` value is accepted and errors are reported for the `pinned` field
 
 0.12.11 (December 15, 2026)
